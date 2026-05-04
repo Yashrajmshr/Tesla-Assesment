@@ -1,0 +1,160 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{parskip}
+
+% Title formatting
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
+
+\title{
+    \vspace{2cm}
+    \textbf{\Huge Software Requirements Specification (SRS)}\\
+    \vspace{1cm}
+    \Large Multi-Agent Autonomous Highway Driving System (MARL)
+    \vspace{2cm}
+}
+\author{Yashraj Mishra}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\newpage
+
+\tableofcontents
+\newpage
+
+\section{Introduction}
+
+\subsection{Purpose}
+The purpose of this document is to define the software requirements for the Multi-Agent Autonomous Highway Driving System. This system utilizes Multi-Agent Reinforcement Learning (MARL) to train a fleet of autonomous vehicles to navigate a simulated highway environment safely and efficiently.
+
+\subsection{Document Conventions}
+This document follows standard IEEE SRS formatting. Terms such as \textbf{MAPPO} (Multi-Agent Proximal Policy Optimization), \textbf{Dec-POMDP} (Decentralized Partially Observable Markov Decision Process), and \textbf{CTDE} (Centralized Training, Decentralized Execution) are used strictly in their reinforcement learning contexts.
+
+\subsection{Intended Audience and Reading Suggestions}
+This document is intended for AI researchers, machine learning engineers, and software developers involved in autonomous vehicle simulation. Readers should have a foundational understanding of Reinforcement Learning (RL), specifically policy gradient methods and multi-agent coordination.
+
+\subsection{Product Scope}
+The software simulates a multi-agent highway environment where autonomous vehicles operate under partial observability. The primary goal of the trained agents is to minimize travel time (maximize speed) while adhering to a strict safety constraint (minimizing the probability of collision per 1000 km). The system provides the complete pipeline: environment configuration, neural network architecture, MAPPO training loop, Lagrangian constraint enforcement, and evaluation/visualization dashboards.
+
+\subsection{References}
+\begin{itemize}
+    \item \texttt{highway-env}: A minimalist environment for decision-making in autonomous driving (Farama Foundation).
+    \item MAPPO Algorithm: Multi-Agent Proximal Policy Optimization implementation details.
+    \item Lagrangian Constrained RL: Methods for enforcing hard constraints in reinforcement learning.
+\end{itemize}
+
+\section{Overall Description}
+
+\subsection{Product Perspective}
+This system is a standalone research and simulation tool. It acts as a wrapper around the open-source \texttt{highway-env} simulator, injecting custom multi-agent reward shaping, observation masking, and a custom distributed training architecture.
+
+\subsection{Product Functions}
+\begin{itemize}
+    \item \textbf{Simulate Highway Traffic:} Render and step through a multi-lane highway environment with a mix of RL-controlled agents and background IDM (Intelligent Driver Model) vehicles.
+    \item \textbf{Enforce Partial Observability:} Restrict each agent's observation space to a local sensor radius (e.g., 150m) to simulate real-world sensor limitations.
+    \item \textbf{Centralized Training (CTDE):} Utilize a centralized Critic network that observes the global state of the environment to stabilize the training of individual agents.
+    \item \textbf{Decentralized Execution:} Allow individual Actor networks to make driving decisions (lane changes, acceleration/deceleration) using only local observations.
+    \item \textbf{Safety Enforcement:} Dynamically adjust the training penalty for collisions using a Lagrangian dual variable to keep the collision rate below a target threshold per 1000 km.
+    \item \textbf{Metrics Dashboard:} Generate visualizations for training progress, including reward curves, speed averages, and collision rates.
+\end{itemize}
+
+\subsection{User Classes and Characteristics}
+\textbf{ML/AI Engineers:} Users who will modify hyperparameters, tweak reward functions, and analyze training metrics. They interact primarily via CLI and Python scripts.
+
+\subsection{Operating Environment}
+\begin{itemize}
+    \item \textbf{OS:} Windows / Linux / macOS.
+    \item \textbf{Runtime:} Python 3.10+.
+    \item \textbf{Dependencies:} \texttt{torch}, \texttt{gymnasium}, \texttt{highway-env}, \texttt{numpy}, \texttt{pandas}, \texttt{matplotlib}, \texttt{tensorboard}.
+    \item \textbf{Hardware:} Multi-core CPU is required; GPU (CUDA) is highly recommended for accelerated training.
+\end{itemize}
+
+\subsection{Design and Implementation Constraints}
+\begin{itemize}
+    \item The system must adhere strictly to the Dec-POMDP formulation; agents cannot share live sensor data during execution.
+    \item The environment step frequency and policy frequency are constrained by the underlying \texttt{highway-env} simulator parameters.
+\end{itemize}
+
+\subsection{Assumptions and Dependencies}
+\begin{itemize}
+    \item It is assumed that the \texttt{highway-env} library maintains API stability with \texttt{gymnasium}.
+    \item Background traffic behaves according to the deterministic IDM model, providing a predictable yet dynamic obstacle set for the RL agents.
+\end{itemize}
+
+\section{External Interface Requirements}
+
+\subsection{User Interfaces}
+\begin{itemize}
+    \item \textbf{Command Line Interface (CLI):} Users trigger training (\texttt{train.py}) and evaluation (\texttt{evaluate.py}) via the terminal, passing optional arguments like \texttt{--episodes}, \texttt{--device}, and \texttt{--checkpoint}.
+    \item \textbf{Live Rendering:} A PyGame-based 2D overhead view of the highway, showing vehicle trajectories and agent decisions during evaluation.
+    \item \textbf{Visual Dashboards:} TensorBoard web interface (\texttt{localhost:6006}) and static Matplotlib PNG dashboards generated post-training.
+\end{itemize}
+
+\subsection{Hardware Interfaces}
+No specific hardware interfaces are required beyond standard CPU/GPU compute nodes.
+
+\subsection{Software Interfaces}
+\begin{itemize}
+    \item \textbf{Gymnasium API:} The system interfaces with \texttt{highway-env} using the standard Gym \texttt{reset()}, \texttt{step()}, and \texttt{render()} protocols.
+    \item \textbf{PyTorch API:} All neural network definitions, gradient computations, and tensor manipulations interface with the Torch backend.
+\end{itemize}
+
+\section{System Features}
+
+\subsection{Multi-Agent PPO (MAPPO) Core}
+\begin{itemize}
+    \item \textbf{Description:} The core learning algorithm. It updates policy weights based on generalized advantage estimation (GAE) over collected rollouts.
+    \item \textbf{Inputs:} Replay buffer containing states, actions, rewards, and global states.
+    \item \textbf{Outputs:} Updated weights for the Actor and Critic networks.
+\end{itemize}
+
+\subsection{Decentralized Partial Observability Model}
+\begin{itemize}
+    \item \textbf{Description:} A masking layer in the environment wrapper that zeroes out data of vehicles outside a specified radius (e.g., 150m) from each ego-agent.
+    \item \textbf{Inputs:} Raw global kinematics from \texttt{highway-env}.
+    \item \textbf{Outputs:} Filtered, local 1D observation arrays for each agent.
+\end{itemize}
+
+\subsection{Lagrangian Safety Constraint}
+\begin{itemize}
+    \item \textbf{Description:} A dynamic penalty system that tracks the rolling collision rate per 1000 km. If the rate exceeds the threshold (e.g., 0.5), a lambda multiplier ($\lambda$) increases via gradient ascent, heavily penalizing unsafe actions.
+    \item \textbf{Inputs:} Collision boolean flags from the environment; total distance driven.
+    \item \textbf{Outputs:} Adjusted actor loss function incorporating the safety penalty.
+\end{itemize}
+
+\subsection{Rollout Buffer \& Experience Collection}
+\begin{itemize}
+    \item \textbf{Description:} A memory buffer that stores multi-agent transitions for PPO updates.
+    \item \textbf{Inputs:} \texttt{(obs, action, reward, log\_prob, value, done, global\_state)} per timestep.
+    \item \textbf{Outputs:} Batched tensors for the MAPPO update phase.
+\end{itemize}
+
+\section{Other Nonfunctional Requirements}
+
+\subsection{Performance Requirements}
+\begin{itemize}
+    \item The simulation must run fast enough to complete 5,000 episodes (approx. 1,000,000 timesteps) within 3 hours on a standard multi-core CPU.
+    \item Memory footprint should remain below 4GB during standard training rollouts.
+\end{itemize}
+
+\subsection{Safety Requirements}
+\begin{itemize}
+    \item \textbf{Simulated Safety:} The primary goal of the software is to achieve a collision rate of strictly $< 0.5$ collisions per 1000 driven kilometers.
+\end{itemize}
+
+\subsection{Software Quality Attributes}
+\begin{itemize}
+    \item \textbf{Configurability:} All major hyperparameters (network size, learning rates, sensor range, traffic density) must be centralized in a single \texttt{config.py} file to prevent hardcoded magic numbers.
+    \item \textbf{Modularity:} The environment wrapper, RL agent, training loop, and visualization modules must be decoupled to allow swapping out algorithms or environments in the future.
+\end{itemize}
+
+\end{document}
